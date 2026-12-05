@@ -1,0 +1,9 @@
+# Fase 1 (esqueleto da interface) só precisa de:
+customtkinter
+
+# Fases seguintes (instale quando chegarmos lá):
+# opencv-python     -> câmera
+# mediapipe         -> detecção da mão
+# pillow            -> mostrar o vídeo dentro da janela
+# requests          -> falar com o Firebase (login + Firestore)
+# pyttsx3           -> voz (text-to-speech)
