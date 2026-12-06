@@ -107,7 +107,7 @@ def sign_in(email, password):
         params={"key": WEB_API_KEY},
         json={"email": email, "password": password, "returnSecureToken": True},
     )
-    display_name = data.get("Apelido") or email.split("@")[0]
+    display_name = data.get("displayName") or email.split("@")[0]
     return _build_session(data, email, display_name)
 
 def is_expired(session, margin=60):

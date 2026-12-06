@@ -27,7 +27,8 @@ class MenuScreen(ctk.CTkFrame):
                       command=self.logout).pack(pady=(24, 0))
 
     def on_show(self):
-        apelido = (self.app.session or {}).get("display_name", "")
+        
+        apelido = self.app.session.get("display_name")
         self.welcome_label.configure(text=f"Olá, {apelido}")
 
     def logout(self):

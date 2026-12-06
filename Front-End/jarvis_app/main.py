@@ -54,8 +54,11 @@ class App(ctk.CTk):
         super().__init__()       
         self.title("Jarvis - Gestos")
         self.geometry("900x600")
+        self.resizable(width=False, height=False)
+        
         self.minsize(800, 550)
         self.iconbitmap("img/jarvis.ico")
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
 
         # Dados da sessão. Na Fase 2, o login preenche isso (uid, token...).
         self.session = None
@@ -92,6 +95,9 @@ class App(ctk.CTk):
         screen.tkraise()
         self.current_screen = screen
 
-
+    def on_close(self):                                      # <- método novo, dentro do App
+        if self.current_screen is not None and hasattr(self.current_screen, "on_hide"):
+            self.current_screen.on_hide()
+        self.destroy()
 if __name__ == "__main__":
     App().mainloop()   # mainloop = a janela fica "viva" esperando cliques

@@ -1,11 +1,12 @@
-
 import time
 import tkinter as tk
 import cv2
 import customtkinter as ctk
 
 from PIL import Image, ImageTk
-from backend.hand_tracker import HandTracker, open_camera
+from backend.hand_tracker import HandTracker, open_camera, recognize_gesture, load_gestures
+from services.gesture_stabilizer import GestureStabilizer
+from services.voice_service import VoiceService
 
 
 class CameraScreen(ctk.CTkFrame):
@@ -21,6 +22,11 @@ class CameraScreen(ctk.CTkFrame):
         self.after_id = None
         self.start_time = None
         self.photo_image = None
+
+        # --- reconhecimento + voz ---
+        self.gestures_db = {"single": [], "composite": []}
+        self.stabilizer = GestureStabilizer(frames_to_confirm=8, frames_to_release=15)
+        self.voice = None   # criada só na primeira vez que a tela abre
 
         # Configuração do layout
         self.grid_rowconfigure(1, weight=1)
@@ -42,7 +48,9 @@ class CameraScreen(ctk.CTkFrame):
         )
         video_frame.grid(row=1, column=0, padx=20, pady=10)
 
-        video_frame.grid_propagate(False)
+        # O label do vídeo é colocado com PACK, então é o pack_propagate que
+        # segura o tamanho da moldura (grid_propagate não afeta filhos em pack).
+        video_frame.pack_propagate(False)
 
         self.video_label = tk.Label(
             video_frame,
@@ -54,12 +62,20 @@ class CameraScreen(ctk.CTkFrame):
         )
         self.video_label.pack(expand=True, fill="both")
 
+        # Nome do gesto reconhecido (aparece embaixo do vídeo)
+        self.gesture_label = ctk.CTkLabel(
+            self,
+            text="Nenhum gesto",
+            font=ctk.CTkFont(size=24, weight="bold")
+        )
+        self.gesture_label.grid(row=2, column=0, pady=(10, 0))
+
         # Rodapé
         footer = ctk.CTkFrame(
             self,
             fg_color="transparent"
         )
-        footer.grid(row=2, column=0, pady=20)
+        footer.grid(row=3, column=0, pady=20)
 
         # Status
         self.status_label = ctk.CTkLabel(
@@ -77,12 +93,19 @@ class CameraScreen(ctk.CTkFrame):
             command=self.voltar
         ).pack(side="left", padx=15)
 
-
     # --------------------------------------------------
     # INICIALIZAÇÃO
     # --------------------------------------------------
 
     def on_show(self):
+        # TEMPORÁRIO: lê os gestos do gestures.json local.
+        # Quando o banco estiver pronto, é aqui que passam a vir da nuvem.
+        self.gestures_db = load_gestures()
+        self.stabilizer.reset()
+
+        if self.voice is None:
+            self.voice = VoiceService()
+
         self.iniciar_camera()
 
     def iniciar_camera(self):
@@ -117,7 +140,11 @@ class CameraScreen(ctk.CTkFrame):
         self.camera_running = True
         self.start_time = time.time()
 
-        self.status_label.configure(text="Câmera ativada")
+        total = len(self.gestures_db["single"]) + len(self.gestures_db["composite"])
+        if total == 0:
+            self.status_label.configure(text="Câmera ativada (nenhum gesto cadastrado)")
+        else:
+            self.status_label.configure(text=f"Câmera ativada ({total} gestos carregados)")
 
         self.atualizar_camera()
 
@@ -152,6 +179,23 @@ class CameraScreen(ctk.CTkFrame):
             frame, hands_data = self.tracker.process_frame(
                 frame,
                 timestamp_ms
+            )
+
+            # --- RECONHECIMENTO ---
+            # 1) compara a(s) mão(s) deste frame com os gestos cadastrados
+            gesto_detectado = recognize_gesture(hands_data, self.gestures_db)
+
+            # 2) o confirmador só devolve o nome quando o gesto "se segurou"
+            gesto_confirmado = self.stabilizer.update(gesto_detectado)
+
+            # 3) quando confirma, FALA o nome (a voz roda em outra thread)
+            if gesto_confirmado:
+                print(f"Gesto reconhecido: {gesto_confirmado}")
+                self.voice.speak(gesto_confirmado)
+
+            # 4) mostra na tela o gesto que está ativo
+            self.gesture_label.configure(
+                text=self.stabilizer.confirmed or "Nenhum gesto"
             )
 
             # Converte BGR para RGB
@@ -238,6 +282,9 @@ class CameraScreen(ctk.CTkFrame):
 
         self.video_label.image = None
         self.photo_image = None
+
+        self.stabilizer.reset()
+        self.gesture_label.configure(text="Nenhum gesto")
 
         self.status_label.configure(
             text="Câmera desligada"

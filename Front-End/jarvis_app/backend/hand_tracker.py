@@ -44,8 +44,12 @@ MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
     "hand_landmarker/float16/1/hand_landmarker.task"
 )
-MODEL_PATH = "hand_landmarker.task"
-GESTURES_FILE = ""
+#MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hand_landmarker.task")
+#GESTURES_FILE = ""
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "hand_landmarker.task")
+GESTURES_FILE = os.path.join(BASE_DIR, "gestures.json")
 
 # Limiar de distância pra considerar "é o mesmo gesto". Quanto MENOR, mais
 # rígido o reconhecimento (menos falso positivo, mas exige pose mais precisa).
